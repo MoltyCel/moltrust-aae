@@ -12,11 +12,17 @@
   Bands now: `<= autonomousThreshold` permitted, up to `approvalThreshold`
   step-up, above it human approval.
 
-### Changed
+### Deprecated
 
 - `limits.stepUpThreshold` has no decision of its own. It stays in the schema
   and still has to lie between the other two thresholds, so existing
-  envelopes remain valid.
+  envelopes remain valid. It will be removed in the next major version.
+
+### Changed
+
+- An amount exactly equal to `autonomousThreshold` is still `permitted`
+  without step-up; all three thresholds keep comparing with `>`. This patch
+  does not move the boundary.
 - Callers that act on `requiresStepUp` will see it for more amounts than
   before. `allowed` is unchanged for every input.
 
