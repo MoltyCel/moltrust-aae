@@ -81,6 +81,11 @@ export function evaluate(aae: AAE, ctx: EvaluationContext): EvaluationResult {
   }
 
   // 9. Check financial thresholds
+  //   amount <= autonomousThreshold                     -> permitted
+  //   autonomousThreshold < amount <= approvalThreshold -> step-up
+  //   amount > approvalThreshold                        -> human approval
+  // stepUpThreshold only orders the bands in the schema; it has no decision
+  // of its own (docs/invariants/limits-decide-amount-bands.md).
   if (ctx.amount !== undefined) {
     const { limits } = aae.constraints;
     const obligations = aae.constraints.obligations;
@@ -100,7 +105,7 @@ export function evaluate(aae: AAE, ctx: EvaluationContext): EvaluationResult {
         requiresHumanApproval: true
       };
     }
-    if (ctx.amount > limits.stepUpThreshold) {
+    if (ctx.amount > limits.autonomousThreshold) {
       return {
         allowed: true,
         reason: 'allowed_with_step_up',

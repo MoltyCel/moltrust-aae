@@ -35,8 +35,14 @@ export interface Duration {
 }
 
 export interface Limits {
+  /** Highest amount that is permitted without step-up. */
   autonomousThreshold: number;
+  /**
+   * Orders the bands (autonomous <= stepUp <= approval); no decision of its own since 1.1.1.
+   * @deprecated since 1.1.1; kept so existing envelopes stay valid, removed in the next major version.
+   */
   stepUpThreshold: number;
+  /** Amounts above this require human approval; up to it, above autonomousThreshold, step-up. */
   approvalThreshold: number;
   maxTransactionsPerHour?: number;
   currency: Currency;
