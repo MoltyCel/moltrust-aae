@@ -1,7 +1,7 @@
 {
   "name": "@moltrust/aae",
-  "version": "1.1.1",
-  "description": "Agent Authorization Envelope (AAE) — MolTrust Protocol v0.5",
+  "version": "1.1.2",
+  "description": "Authorization for AI agents: state what an agent may do and spend, then get allow, deny, step-up or human approval for each action",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
@@ -18,12 +18,17 @@
   },
   "license": "MIT",
   "keywords": [
-    "aae",
-    "moltrust",
-    "agent",
+    "agent-authorization",
+    "ai-agent",
+    "ai-agents",
     "authorization",
-    "verifiable-credentials",
-    "w3c-did"
+    "permissions",
+    "policy",
+    "mandate",
+    "spending-limits",
+    "human-in-the-loop",
+    "aae",
+    "moltrust"
   ],
   "dependencies": {
     "typescript": "^6.0.2",

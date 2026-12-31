@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2
+
+- New package description, keywords and readme opening. No change in behaviour.
+
 ## 1.1.1 — unreleased (2026-12-21)
 
 ### Fixed
