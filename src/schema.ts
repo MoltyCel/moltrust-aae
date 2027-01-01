@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isTimezone } from './timezone';
 
 const PurposeEnum = z.enum([
   'commerce', 'data_read', 'data_write',
@@ -34,6 +35,9 @@ const DurationSchema = z.object({
 }).refine(
   (d) => !(d.allowedDays || d.allowedHours) || d.timezone,
   { message: 'timezone is required when allowedDays or allowedHours is present' }
+).refine(
+  (d) => !(d.allowedDays || d.allowedHours) || !d.timezone || isTimezone(d.timezone),
+  { message: 'timezone must be a known IANA name when allowedDays or allowedHours is present' }
 );
 
 const LimitsSchema = z.object({
