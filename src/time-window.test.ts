@@ -23,6 +23,13 @@ describe('allowedHours and allowedDays are read in duration.timezone', () => {
     ['09:15 in Kolkata, half-hour offset', hours(9, 10, 'Asia/Kolkata'), '2026-12-31T03:45:00Z', PERMITTED],
     ['08:30 in Zurich in winter', hours(8, 9, 'Europe/Zurich'), '2026-12-31T07:30:00Z', PERMITTED],
     ['08:30 in Zurich in summer', hours(8, 9, 'Europe/Zurich'), '2026-07-01T06:30:00Z', PERMITTED],
+    ['01:30 in New York, before the clock goes forward', hours(1, 2, 'America/New_York'), '2026-03-08T06:30:00Z', PERMITTED],
+    ['03:30 an hour later, 02:30 does not exist', hours(2, 3, 'America/New_York'), '2026-03-08T07:30:00Z', OUTSIDE_HOURS],
+    ['01:30 in New York, first time in autumn', hours(1, 2, 'America/New_York'), '2026-11-01T05:30:00Z', PERMITTED],
+    ['01:30 in New York, second time', hours(1, 2, 'America/New_York'), '2026-11-01T06:30:00Z', PERMITTED],
+    ['12:45 in Chatham, 45-minute offset', hours(12, 13, 'Pacific/Chatham'), '2026-07-01T00:00:00Z', PERMITTED],
+    ['11:00 on Lord Howe, half-hour daylight saving', hours(11, 12, 'Australia/Lord_Howe'), '2026-12-31T00:00:00Z', PERMITTED],
+    ['a leap day', { allowedDays: [2], timezone: 'UTC' }, '2028-02-29T12:00:00Z', PERMITTED],
     ['an offset in the timestamp', hours(14, 16, 'Pacific/Honolulu'), '2027-01-01T09:00:00+09:00', PERMITTED],
     ['Saturday in Tokyo, Friday in UTC', { allowedDays: [6], timezone: 'Asia/Tokyo' }, '2027-01-01T16:00:00Z', PERMITTED],
     ['the same against Friday', { allowedDays: [5], timezone: 'Asia/Tokyo' }, '2027-01-01T16:00:00Z', OUTSIDE_DAYS],
@@ -38,8 +45,13 @@ describe('a window that cannot be placed in time denies', () => {
     expect(validate(envelope(hours(0, 23, timezone))).valid).toBe(false);
   });
   // Without an offset, Date reads the string in the zone of the host.
-  test.each(['not-a-date', '2026-12-31T12:00:00', '2026-13-01T12:00:00Z'])('timestamp %p', (timestamp) => {
-    expect(at(hours(0, 23, 'UTC'), timestamp)).toEqual({ allowed: false, reason: 'invalid_timestamp' });
+  // Date rolls a day that does not exist into the next month. A date alone names no hour.
+  test.each([
+    'not-a-date', '', '2026-12-31T12:00:00', '2026-13-01T12:00:00Z', '2027-01-01',
+    '2026-02-29T12:00:00Z', '2026-02-31T12:00:00Z', '2026-04-31T12:00:00+02:00', '2026-12-31T24:00:00Z',
+    1735689600000, true, {}, ['2026-12-31T12:00:00Z'], Symbol('now'), null,
+  ])('timestamp %p', (timestamp) => {
+    expect(at(hours(0, 23, 'UTC'), timestamp as string)).toEqual({ allowed: false, reason: 'invalid_timestamp' });
   });
   test('without a window neither is read', () => {
     expect(at({ timezone: 'Mars/Olympus' }, 'not-a-date')).toEqual(PERMITTED);

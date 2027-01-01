@@ -2,16 +2,24 @@ import type { AAE, EvaluationContext, EvaluationResult } from './types';
 import { isTimezone, localTime, parseInstant } from './timezone';
 import { isActive } from './validate';
 
+// `**` stands for any characters, `*` for any characters except `/`, everything else
+// for itself. At most pattern length times value length steps
+// (docs/invariants/pattern-cost.md).
 function matchesPattern(pattern: string, value: string): boolean {
-  // Convert URI pattern with * and ** wildcards to regex
-  // ** matches any characters (including /), * matches a single path segment
-  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
-  const withWildcards = escaped
-    .replace(/\*\*/g, '{{GLOBSTAR}}')
-    .replace(/\*/g, '[^/]*')
-    .replace(/\{\{GLOBSTAR\}\}/g, '.*');
-  const regex = new RegExp('^' + withWildcards + '$');
-  return regex.test(value);
+  // reach[i]: the part of the pattern read so far matches the first i characters.
+  let reach: boolean[] = [true, ...Array(value.length).fill(false)];
+  for (let p = 0; p < pattern.length; p++) {
+    if (pattern[p] !== '*') {
+      reach = reach.map((_, i) => i > 0 && reach[i - 1] && value[i - 1] === pattern[p]);
+      continue;
+    }
+    const any = pattern[p + 1] === '*';
+    if (any) p++;
+    for (let i = 1; i < reach.length; i++) {
+      reach[i] = reach[i] || (reach[i - 1] && (any || value[i - 1] !== '/'));
+    }
+  }
+  return reach[value.length];
 }
 
 function matchesAnyPattern(patterns: string[], value: string): boolean {
@@ -64,7 +72,7 @@ export function evaluate(aae: AAE, ctx: EvaluationContext): EvaluationResult {
     if (!isTimezone(duration.timezone)) {
       return { allowed: false, reason: 'invalid_timezone' };
     }
-    const now = ctx.timestamp ? parseInstant(ctx.timestamp) : new Date();
+    const now = ctx.timestamp !== undefined ? parseInstant(ctx.timestamp) : new Date();
     if (!now) {
       return { allowed: false, reason: 'invalid_timestamp' };
     }
@@ -93,6 +101,10 @@ export function evaluate(aae: AAE, ctx: EvaluationContext): EvaluationResult {
   // of its own (docs/invariants/limits-decide-amount-bands.md).
   if (ctx.amount !== undefined) {
     const { limits } = aae.constraints;
+    // Without a currency the amount counts as one in limits.currency.
+    if (ctx.currency !== undefined && ctx.currency !== limits.currency) {
+      return { allowed: false, reason: 'currency_mismatch' };
+    }
     const obligations = aae.constraints.obligations;
 
     if (obligations?.requireHumanApprovalAbove !== undefined &&

@@ -96,10 +96,10 @@ export interface EvaluationContext {
   action: string;             // URI of the action being attempted
   resource?: string;          // URI of the target resource
   amount?: number;            // transaction amount
-  currency?: Currency;
+  currency?: Currency;        // of amount; defaults to limits.currency, another one denies
   jurisdiction?: string;      // ISO 3166-1 alpha-2
   counterpartyScore?: number; // 0-100
-  timestamp?: string;         // ISO 8601, a time needs Z or an offset; defaults to now
+  timestamp?: string;         // RFC 3339 date and time with Z or an offset; defaults to now
 }
 
 export interface EvaluationResult {

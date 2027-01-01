@@ -45,8 +45,8 @@ describe('rule 1: the verdict follows duration.timezone', () => {
 });
 
 describe('rule 2: no source file reads the clock of the host', () => {
-  const HOST_CLOCK = /\.(get(Hours|Day|Date|Month|FullYear|Minutes|TimezoneOffset)|to(Locale|Date|Time)\w*String|toString)\(/;
-  const files = (fs.readdirSync(SRC) as string[]).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'));
+  const HOST_CLOCK = /\.(get(Hours|Day|Date|Month|FullYear|Year|Minutes|Seconds|Milliseconds|TimezoneOffset)|to(Locale|Date|Time)\w*String|toString)\(|DateTimeFormat\((?![^)]*\btimeZone:)/;
+  const files = (fs.readdirSync(SRC, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'));
 
   test('the source files are found', () => expect(files).toContain('evaluate.ts'));
   test.each(files)('%s', (file) => {
