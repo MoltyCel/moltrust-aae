@@ -7,8 +7,8 @@ Since 2027-01-01. Three rules for `constraints.duration`.
    `duration.timezone`. The timezone of the host process has no influence. A
    window that cannot be placed in time denies: `invalid_timezone` for a
    missing or unknown IANA name, `invalid_timestamp` for a timestamp that is
-   not an RFC 3339 date and time with `Z` or an offset, or names a day that does
-   not exist.
+   not an ISO 8601 date and time with `Z` or an offset (seconds optional), or
+   names a day that does not exist.
 
 2. **Host clock.** No source file calls a `Date` method that answers in the
    timezone of the host (`getHours`, `getDay`, `getDate`, `toLocaleString`, ...)

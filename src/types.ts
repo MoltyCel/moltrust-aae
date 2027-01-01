@@ -95,11 +95,11 @@ export interface ValidationResult {
 export interface EvaluationContext {
   action: string;             // URI of the action being attempted
   resource?: string;          // URI of the target resource
-  amount?: number;            // transaction amount
+  amount?: number;            // transaction amount, finite and not negative
   currency?: Currency;        // of amount; defaults to limits.currency, another one denies
   jurisdiction?: string;      // ISO 3166-1 alpha-2
   counterpartyScore?: number; // 0-100
-  timestamp?: string;         // RFC 3339 date and time with Z or an offset; defaults to now
+  timestamp?: string;         // 2027-01-04T14:30:00Z or with an offset, seconds optional; defaults to now
 }
 
 export interface EvaluationResult {

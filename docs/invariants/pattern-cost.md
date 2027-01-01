@@ -1,12 +1,12 @@
-# Invariant: matching a pattern costs at most length times length
+# Invariant: the cost of a pattern does not depend on its wildcards
 
 Since 2027-01-01. For `allowedActions`, `deniedActions`, `resources` and
 `toolAllowlist`.
 
 1. **No regular expression from a value.** No source file builds a `RegExp` from
    a pattern or another input.
-2. **Cost.** Matching takes at most pattern length times value length steps,
-   however many wildcards the pattern has. Whoever takes envelopes from
+2. **Cost.** The time grows with pattern length times value length, however many
+   wildcards the pattern has. Whoever takes envelopes from
    strangers still has to limit those lengths.
 3. **Meaning.** `*` stands for any characters except `/`, `**` for any
    characters, everything else for itself. The pattern has to match the whole
