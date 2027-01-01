@@ -29,8 +29,8 @@ export interface Mandate {
 export interface Duration {
   ttl: number;                // seconds, max 86400 autonomous / 604800 supervised
   maxSessionDuration?: number;
-  allowedDays?: number[];     // 1=Mon..7=Sun (ISO 8601)
-  allowedHours?: { start: number; end: number };
+  allowedDays?: number[];     // 1=Mon..7=Sun (ISO 8601), in timezone
+  allowedHours?: { start: number; end: number }; // start <= hour < end, in timezone
   timezone?: string;          // IANA timezone, required if allowedDays/Hours present
 }
 
@@ -99,7 +99,7 @@ export interface EvaluationContext {
   currency?: Currency;
   jurisdiction?: string;      // ISO 3166-1 alpha-2
   counterpartyScore?: number; // 0-100
-  timestamp?: string;         // ISO 8601, defaults to now
+  timestamp?: string;         // ISO 8601, a time needs Z or an offset; defaults to now
 }
 
 export interface EvaluationResult {

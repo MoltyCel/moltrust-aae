@@ -1,4 +1,5 @@
 import type { AAE, EvaluationContext, EvaluationResult } from './types';
+import { isTimezone, localTime, parseInstant } from './timezone';
 import { isActive } from './validate';
 
 function matchesPattern(pattern: string, value: string): boolean {
@@ -18,8 +19,6 @@ function matchesAnyPattern(patterns: string[], value: string): boolean {
 }
 
 export function evaluate(aae: AAE, ctx: EvaluationContext): EvaluationResult {
-  const now = ctx.timestamp ? new Date(ctx.timestamp) : new Date();
-
   // 1. Check validity
   if (!isActive(aae)) {
     return { allowed: false, reason: 'credential_expired_or_not_yet_valid' };
@@ -58,17 +57,23 @@ export function evaluate(aae: AAE, ctx: EvaluationContext): EvaluationResult {
     }
   }
 
-  // 7. Check time window
+  // 7. Check time window, in the timezone of the mandate
+  // (docs/invariants/time-window-in-mandate-timezone.md)
   const { duration } = aae.constraints;
-  if (duration.allowedDays) {
-    const day = now.getDay() || 7; // Convert 0=Sun to 7
-    if (!duration.allowedDays.includes(day)) {
+  if (duration.allowedDays || duration.allowedHours) {
+    if (!isTimezone(duration.timezone)) {
+      return { allowed: false, reason: 'invalid_timezone' };
+    }
+    const now = ctx.timestamp ? parseInstant(ctx.timestamp) : new Date();
+    if (!now) {
+      return { allowed: false, reason: 'invalid_timestamp' };
+    }
+    const { hour, day } = localTime(now, duration.timezone);
+    if (duration.allowedDays && !duration.allowedDays.includes(day)) {
       return { allowed: false, reason: 'outside_allowed_days' };
     }
-  }
-  if (duration.allowedHours) {
-    const hour = now.getHours();
-    if (hour < duration.allowedHours.start || hour >= duration.allowedHours.end) {
+    if (duration.allowedHours &&
+        (hour < duration.allowedHours.start || hour >= duration.allowedHours.end)) {
       return { allowed: false, reason: 'outside_allowed_hours' };
     }
   }

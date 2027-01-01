@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.1.3 — unreleased
+
+### Fixed
+
+- `evaluate()` reads `duration.allowedHours` and `duration.allowedDays` in
+  `duration.timezone`. Up to 1.1.2 it used the clock of the host process, so on
+  a server in another timezone the window was shifted: actions outside the
+  mandate's hours could be permitted, and actions inside them denied.
+
+### Changed
+
+- A window that cannot be placed in time denies. `evaluate()` returns
+  `invalid_timezone` when the timezone is missing or not a known IANA name, and
+  `invalid_timestamp` when `ctx.timestamp` is not ISO 8601 or has a time
+  without `Z` or an offset. Envelopes without a window are judged as before.
+- `validate()` refuses an unknown timezone when `allowedHours` or `allowedDays`
+  is set.
+
+### Added
+
+- Invariant `docs/invariants/time-window-in-mandate-timezone.md` with its test.
+
 ## 1.1.2
 
 - New package description, keywords and readme opening. No change in behaviour.
