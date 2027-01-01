@@ -3,7 +3,7 @@ import { isTimezone, localTime, parseInstant } from './timezone';
 import { isActive } from './validate';
 
 // `**` stands for any characters, `*` for any characters except `/`, everything else
-// for itself. At most pattern length times value length steps
+// for itself. The time grows with pattern length times value length
 // (docs/invariants/pattern-cost.md).
 function matchesPattern(pattern: string, value: string): boolean {
   // reach[i]: the part of the pattern read so far matches the first i characters.
@@ -24,6 +24,12 @@ function matchesPattern(pattern: string, value: string): boolean {
 
 function matchesAnyPattern(patterns: string[], value: string): boolean {
   return patterns.some(p => matchesPattern(p, value));
+}
+
+// Every comparison with NaN or undefined is false, so a value is checked before it is
+// compared (docs/invariants/numbers-decide-or-deny.md).
+function isNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
 }
 
 export function evaluate(aae: AAE, ctx: EvaluationContext): EvaluationResult {
@@ -60,6 +66,9 @@ export function evaluate(aae: AAE, ctx: EvaluationContext): EvaluationResult {
   // 6. Check counterparty score
   if (ctx.counterpartyScore !== undefined &&
       aae.constraints.scope?.counterpartyMinScore !== undefined) {
+    if (!isNumber(ctx.counterpartyScore) || !isNumber(aae.constraints.scope.counterpartyMinScore)) {
+      return { allowed: false, reason: 'invalid_counterparty_score' };
+    }
     if (ctx.counterpartyScore < aae.constraints.scope.counterpartyMinScore) {
       return { allowed: false, reason: 'counterparty_score_below_minimum' };
     }
@@ -80,9 +89,11 @@ export function evaluate(aae: AAE, ctx: EvaluationContext): EvaluationResult {
     if (duration.allowedDays && !duration.allowedDays.includes(day)) {
       return { allowed: false, reason: 'outside_allowed_days' };
     }
-    if (duration.allowedHours &&
-        (hour < duration.allowedHours.start || hour >= duration.allowedHours.end)) {
-      return { allowed: false, reason: 'outside_allowed_hours' };
+    if (duration.allowedHours) {
+      const { start, end } = duration.allowedHours;
+      if (!isNumber(start) || !isNumber(end) || hour < start || hour >= end) {
+        return { allowed: false, reason: 'outside_allowed_hours' };
+      }
     }
   }
 
@@ -100,12 +111,18 @@ export function evaluate(aae: AAE, ctx: EvaluationContext): EvaluationResult {
   // stepUpThreshold only orders the bands in the schema; it has no decision
   // of its own (docs/invariants/limits-decide-amount-bands.md).
   if (ctx.amount !== undefined) {
-    const { limits } = aae.constraints;
+    const { limits, obligations } = aae.constraints;
+    if (!isNumber(ctx.amount) || ctx.amount < 0) {
+      return { allowed: false, reason: 'invalid_amount' };
+    }
+    if (!isNumber(limits.autonomousThreshold) || !isNumber(limits.approvalThreshold) ||
+        (obligations?.requireHumanApprovalAbove !== undefined && !isNumber(obligations.requireHumanApprovalAbove))) {
+      return { allowed: false, reason: 'invalid_limits' };
+    }
     // Without a currency the amount counts as one in limits.currency.
     if (ctx.currency !== undefined && ctx.currency !== limits.currency) {
       return { allowed: false, reason: 'currency_mismatch' };
     }
-    const obligations = aae.constraints.obligations;
 
     if (obligations?.requireHumanApprovalAbove !== undefined &&
         ctx.amount > obligations.requireHumanApprovalAbove) {

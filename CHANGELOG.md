@@ -8,11 +8,19 @@
   `duration.timezone`. Up to 1.1.2 it used the clock of the host process, so on
   a server in another timezone the window was shifted: actions outside the
   mandate's hours could be permitted, and actions inside them denied.
-- `evaluate()` denies with `currency_mismatch` when `ctx.currency` is not
-  `limits.currency`. It ignored the field, so 90 EUR passed a limit of 100
+- `evaluate()` denies with `invalid_amount` when `ctx.amount` is not a finite
+  number of at least 0, and with `invalid_counterparty_score` when the score or
+  its minimum is not a number. `NaN`, text and negative amounts came back as
+  `permitted`. An amount written as a string, such as `"50"`, is denied too.
+- With an amount, thresholds that are missing or not numbers deny with
+  `invalid_limits`, and `allowedHours` without a numeric `start` and `end` denies
+  with `outside_allowed_hours`. Both permitted before. Envelopes that pass
+  `validate()` are not affected.
+- `evaluate()` denies an amount with `currency_mismatch` when `ctx.currency` is
+  not `limits.currency`. It ignored the field, so 90 EUR passed a limit of 100
   USDC. Without `ctx.currency` the amount counts in `limits.currency`, as
   before.
-- Matching a pattern takes at most pattern length times value length steps.
+- The time to match a pattern grows with pattern length times value length.
   Patterns with several wildcards could block the process for seconds on a
   value they do not match. `**` now also matches line breaks.
 
@@ -20,16 +28,16 @@
 
 - A window that cannot be placed in time denies. `evaluate()` returns
   `invalid_timezone` when the timezone is missing or not a known IANA name, and
-  `invalid_timestamp` when `ctx.timestamp` is not an RFC 3339 date and time
-  with `Z` or an offset, or names a day that does not exist. A date alone is
-  refused too. Envelopes without a window ignore both fields, as before.
+  `invalid_timestamp` when `ctx.timestamp` is not an ISO 8601 date and time
+  with `Z` or an offset, such as `2027-01-04T14:30:00Z`, or names a day that
+  does not exist. Seconds are optional, a date alone is refused. Envelopes without a window ignore both fields, as before.
 - `validate()` refuses an unknown timezone when `allowedHours` or `allowedDays`
   is set.
 
 ### Added
 
-- Invariants `docs/invariants/time-window-in-mandate-timezone.md` and
-  `docs/invariants/pattern-cost.md` with their tests.
+- Invariants `time-window-in-mandate-timezone.md`, `pattern-cost.md` and
+  `numbers-decide-or-deny.md` in `docs/invariants` with their tests.
 - CI runs on Node 18, 20 and 22.
 
 ## 1.1.2

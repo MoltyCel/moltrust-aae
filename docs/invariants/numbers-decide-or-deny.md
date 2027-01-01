@@ -25,4 +25,4 @@ are not finite numbers into each of these places, and negative amounts into
 
 Second publish review of 1.1.3, 2027-01-01. `evaluate(aae, { action, amount: NaN })`
 returned `permitted`, and so did an amount of 5000 against an envelope without
-thresholds. Both had been so since 1.0.0.
+thresholds. 1.1.1, the version on npm then, does the same.

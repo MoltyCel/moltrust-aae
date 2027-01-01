@@ -13,7 +13,7 @@ const ask = (pattern: string, action: string) => {
 describe('rule 1: no source file builds a regular expression from a value', () => {
   const files = (fs.readdirSync(SRC, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'));
   test('the source files are found', () => expect(files).toContain('evaluate.ts'));
-  test.each(files)('%s', (f) => expect(fs.readFileSync(path.join(SRC, f), 'utf8')).not.toMatch(/\bRegExp\(/));
+  test.each(files)('%s', (f) => expect(fs.readFileSync(path.join(SRC, f), 'utf8')).not.toMatch(/\bRegExp\b|\.(match|matchAll|search)\(/));
 });
 
 describe('rule 2: the cost does not depend on the wildcards', () => {

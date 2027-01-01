@@ -1,7 +1,7 @@
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-// RFC 3339 date and time. Without an offset Date would read the zone of the host, and a
-// date alone names no hour, so both are refused.
+// An ISO 8601 date and time, seconds optional. Without an offset Date would read the zone
+// of the host, and a date alone names no hour, so both are refused.
 const INSTANT = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 
 /** True for a name from the IANA timezone database that this runtime knows. */
