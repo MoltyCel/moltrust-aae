@@ -74,8 +74,8 @@ export interface OnChainAnchor {
 export interface Validity {
   issuer: string;             // DID
   holderBinding: string;      // DID
-  issuedAt: string;           // ISO 8601
-  expiresAt: string;          // ISO 8601
+  issuedAt: string;           // ISO 8601 with Z
+  expiresAt: string;          // ISO 8601 with Z
   revocationEndpoint: string; // URL
   signingAlgorithm?: SigningAlgorithm; // default: Ed25519, future: ML-DSA-65
   onChainAnchor?: OnChainAnchor;

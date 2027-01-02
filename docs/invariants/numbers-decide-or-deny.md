@@ -4,7 +4,7 @@ Since 2027-01-01. JavaScript answers `false` to every comparison with `NaN` or
 `undefined`, so a check written as `amount > limit` lets such a value pass.
 
 1. **Context.** An `amount` that is not a finite number of at least 0 denies with
-   `invalid_amount`. A `counterpartyScore` that is not a finite number denies with
+   `invalid_amount`. A `counterpartyScore` that is not a number from 0 to 100 denies with
    `invalid_counterparty_score` when the envelope has a minimum.
 2. **Envelope.** `evaluate()` does not call `validate()`, so it checks the numbers
    it compares with. With an `amount`, `autonomousThreshold`, `approvalThreshold`

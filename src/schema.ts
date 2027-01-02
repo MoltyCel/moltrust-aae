@@ -7,6 +7,7 @@ const PurposeEnum = z.enum([
 ]);
 
 const CurrencyEnum = z.enum(['USDC', 'EUR', 'CHF', 'USD']);
+export const isCurrency = (value: unknown): boolean => CurrencyEnum.safeParse(value).success;
 
 const DelegationSchema = z.object({
   allowed: z.boolean(),

@@ -49,6 +49,7 @@ describe('a window that cannot be placed in time denies', () => {
   test.each([
     'not-a-date', '', '2026-12-31T12:00:00', '2026-13-01T12:00:00Z', '2027-01-01',
     '2026-02-29T12:00:00Z', '2026-02-31T12:00:00Z', '2026-04-31T12:00:00+02:00', '2026-12-31T24:00:00Z',
+    '2026-12-31T12:00:00Z\n', '2026-12-31T12:00:00+25:00', '2026-12-31T12:00:00-99:00', '2026-12-31T12:00:60Z',
     1735689600000, true, {}, ['2026-12-31T12:00:00Z'], Symbol('now'), null,
   ])('timestamp %p', (timestamp) => {
     expect(at(hours(0, 23, 'UTC'), timestamp as string)).toEqual({ allowed: false, reason: 'invalid_timestamp' });

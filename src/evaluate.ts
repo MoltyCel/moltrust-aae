@@ -1,4 +1,6 @@
 import type { AAE, EvaluationContext, EvaluationResult } from './types';
+import { isCurrency } from './schema';
+import { hasShape } from './shape';
 import { isTimezone, localTime, parseInstant } from './timezone';
 import { isActive } from './validate';
 
@@ -7,10 +9,13 @@ import { isActive } from './validate';
 // (docs/invariants/pattern-cost.md).
 function matchesPattern(pattern: string, value: string): boolean {
   // reach[i]: the part of the pattern read so far matches the first i characters.
-  let reach: boolean[] = [true, ...Array(value.length).fill(false)];
+  const reach: boolean[] = [true, ...Array(value.length).fill(false)];
   for (let p = 0; p < pattern.length; p++) {
     if (pattern[p] !== '*') {
-      reach = reach.map((_, i) => i > 0 && reach[i - 1] && value[i - 1] === pattern[p]);
+      for (let i = value.length; i > 0; i--) {
+        reach[i] = reach[i - 1] && value[i - 1] === pattern[p];
+      }
+      reach[0] = false;
       continue;
     }
     const any = pattern[p + 1] === '*';
@@ -22,8 +27,8 @@ function matchesPattern(pattern: string, value: string): boolean {
   return reach[value.length];
 }
 
-function matchesAnyPattern(patterns: string[], value: string): boolean {
-  return patterns.some(p => matchesPattern(p, value));
+function matchesAnyPattern(patterns: string[], value: unknown): boolean {
+  return typeof value === 'string' && patterns.some(p => matchesPattern(p, value));
 }
 
 // Every comparison with NaN or undefined is false, so a value is checked before it is
@@ -32,7 +37,20 @@ function isNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+function isScore(value: unknown): value is number {
+  return isNumber(value) && value >= 0 && value <= 100;
+}
+
+// Answers for any value JSON can carry and does not throw. A field is absent only when it
+// is undefined, so no check may ask `if (field)` (docs/invariants/malformed-never-permits.md).
 export function evaluate(aae: AAE, ctx: EvaluationContext): EvaluationResult {
+  if (!hasShape(aae)) {
+    return { allowed: false, reason: 'invalid_envelope' };
+  }
+  if (typeof ctx?.action !== 'string' || ctx.action === '') {
+    return { allowed: false, reason: 'invalid_action' };
+  }
+
   // 1. Check validity
   if (!isActive(aae)) {
     return { allowed: false, reason: 'credential_expired_or_not_yet_valid' };
@@ -50,14 +68,14 @@ export function evaluate(aae: AAE, ctx: EvaluationContext): EvaluationResult {
   }
 
   // 4. Check resources (ABAC object layer)
-  if (ctx.resource && aae.mandate.resources) {
+  if (ctx.resource !== undefined && aae.mandate.resources) {
     if (!matchesAnyPattern(aae.mandate.resources, ctx.resource)) {
       return { allowed: false, reason: 'resource_not_in_scope' };
     }
   }
 
   // 5. Check jurisdiction
-  if (ctx.jurisdiction && aae.constraints.scope?.jurisdictions?.length) {
+  if (ctx.jurisdiction !== undefined && aae.constraints.scope?.jurisdictions?.length) {
     if (!aae.constraints.scope.jurisdictions.includes(ctx.jurisdiction)) {
       return { allowed: false, reason: 'jurisdiction_not_permitted' };
     }
@@ -66,7 +84,7 @@ export function evaluate(aae: AAE, ctx: EvaluationContext): EvaluationResult {
   // 6. Check counterparty score
   if (ctx.counterpartyScore !== undefined &&
       aae.constraints.scope?.counterpartyMinScore !== undefined) {
-    if (!isNumber(ctx.counterpartyScore) || !isNumber(aae.constraints.scope.counterpartyMinScore)) {
+    if (!isScore(ctx.counterpartyScore) || !isScore(aae.constraints.scope.counterpartyMinScore)) {
       return { allowed: false, reason: 'invalid_counterparty_score' };
     }
     if (ctx.counterpartyScore < aae.constraints.scope.counterpartyMinScore) {
@@ -115,7 +133,8 @@ export function evaluate(aae: AAE, ctx: EvaluationContext): EvaluationResult {
     if (!isNumber(ctx.amount) || ctx.amount < 0) {
       return { allowed: false, reason: 'invalid_amount' };
     }
-    if (!isNumber(limits.autonomousThreshold) || !isNumber(limits.approvalThreshold) ||
+    if (!limits || !isCurrency(limits.currency) ||
+        !isNumber(limits.autonomousThreshold) || !isNumber(limits.approvalThreshold) ||
         (obligations?.requireHumanApprovalAbove !== undefined && !isNumber(obligations.requireHumanApprovalAbove))) {
       return { allowed: false, reason: 'invalid_limits' };
     }
