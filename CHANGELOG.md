@@ -9,19 +9,19 @@
   a server in another timezone the window was shifted: actions outside the
   mandate's hours could be permitted, and actions inside them denied.
 - `evaluate()` denies with `invalid_amount` when `ctx.amount` is not a finite
-  number of at least 0, and with `invalid_counterparty_score` when the score or
-  its minimum is not a number from 0 to 100. `NaN`, text and negative amounts
+  number of at least 0, and with `invalid_counterparty_score` when the score
+  is not a number from 0 to 100. `NaN`, text and negative amounts
   came back as `permitted`. An amount written as a string, such as `"50"`, is denied too.
-- With an amount, thresholds that are missing or not numbers and a
-  `limits.currency` that is missing or unknown deny with `invalid_limits`, and
-  `allowedHours` without a numeric `start` and `end` denies with
-  `outside_allowed_hours`. Both permitted before. Envelopes that pass
-  `validate()` are not affected.
-- `evaluate()` denies a malformed envelope with `invalid_envelope` and an `action`
-  that is empty or not a text with `invalid_action`. It took `null`, `false`, `0` and
-  `""` for an absent field, so `allowedHours: null` opened the window and
-  `deniedActions: null` dropped the denials. Other values made it throw.
-  Optional fields that are left out stay optional.
+- `evaluate()` denies with `invalid_envelope` when a field it reads holds a value
+  that `validate()` refuses. It took `null`, `false`, `0` and `""` for an absent
+  field, so `allowedHours: null` opened the window and `deniedActions: null`
+  dropped the denials, and it did not check ranges, so an hour of -1 or a day 8
+  still permitted. Other values made it throw. Envelopes that pass `validate()` are
+  not affected. Thresholds out of order still get an answer, the stricter one decides.
+- Fields that are left out stay optional until the context asks for them. With an
+  amount, a missing `autonomousThreshold`, `approvalThreshold` or
+  `limits.currency` denies with `invalid_limits`. It permitted before.
+- An `action` that is empty or not a text denies with `invalid_action`.
 - An empty `resource` or `jurisdiction` is compared with the envelope. It counted
   as absent and skipped the check.
 - `isActive()` and `isExpired()` read `issuedAt` and `expiresAt` only as ISO 8601
@@ -45,6 +45,11 @@
   does not exist. Seconds are optional, a date alone is refused. Envelopes without a window ignore both fields, as before.
 - `validate()` refuses an unknown timezone when `allowedHours` or `allowedDays`
   is set.
+- `validate()` accepts `allowedHours.end: 24`, so a window can include the last hour
+  of the day. `evaluate()` read it that way already.
+- `validate()` accepts `issuedAt` and `expiresAt` with an offset such as `+02:00`, the
+  form `isActive()` reads. Versions up to 1.1.1 accept only `Z` and an `end` up to 23
+  in `validate()`.
 
 ### Added
 

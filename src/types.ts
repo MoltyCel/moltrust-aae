@@ -30,7 +30,7 @@ export interface Duration {
   ttl: number;                // seconds, max 86400 autonomous / 604800 supervised
   maxSessionDuration?: number;
   allowedDays?: number[];     // 1=Mon..7=Sun (ISO 8601), in timezone
-  allowedHours?: { start: number; end: number }; // start <= hour < end, in timezone
+  allowedHours?: { start: number; end: number }; // start <= hour < end, in timezone; end at most 24
   timezone?: string;          // IANA timezone, required if allowedDays/Hours present
 }
 
@@ -74,8 +74,8 @@ export interface OnChainAnchor {
 export interface Validity {
   issuer: string;             // DID
   holderBinding: string;      // DID
-  issuedAt: string;           // ISO 8601 with Z
-  expiresAt: string;          // ISO 8601 with Z
+  issuedAt: string;           // ISO 8601 with Z or an offset
+  expiresAt: string;          // ISO 8601 with Z or an offset
   revocationEndpoint: string; // URL
   signingAlgorithm?: SigningAlgorithm; // default: Ed25519, future: ML-DSA-65
   onChainAnchor?: OnChainAnchor;

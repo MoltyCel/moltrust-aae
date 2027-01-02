@@ -2,6 +2,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { AAESchema, evaluate, isActive, isExpired, validate } from '../index';
+import { DecisionSchema } from '../schema';
 import type { AAE, EvaluationContext } from '../types';
 
 const VALUES: unknown[] = [
@@ -69,14 +70,24 @@ describe('the starting point', () => {
     expect(validate(ENVELOPE())).toEqual({ valid: true, errors: [] });
     expect(ask(ENVELOPE(), CONTEXT)).toEqual(PERMITTED);
   });
+  const plain = (schema: any): any =>
+    typeof schema.unwrap === 'function' && !schema.element ? plain(schema.unwrap()) : schema;
+  const leavesOf = (schema: any, at = ''): [string, unknown][] => {
+    const inner = plain(schema);
+    return inner.shape
+      ? Object.entries(inner.shape).flatMap(([k, s]) => leavesOf(s, at ? `${at}.${k}` : k))
+      : [[at, inner]];
+  };
+  test('rule 4: evaluate() checks with the fields of AAESchema, all that are not exempt', () => {
+    const all = new Map(leavesOf(AAESchema));
+    const decision = new Map(leavesOf(DecisionSchema));
+    const read = [...all.keys()].filter((f) => !f.startsWith('validity.') && !isExempt(f.split('.')));
+    expect([...decision.keys()].sort()).toEqual(read.sort());
+    // `allowedActions` alone has a schema of its own: an empty list keeps its reason.
+    expect([...decision].filter(([f, s]) => s !== all.get(f)).map(([f]) => f)).toEqual(['mandate.allowedActions']);
+  });
   test('rule 4: names every field of the schema', () => {
-    const fields = (schema: any, at = ''): string[] => {
-      const inner = typeof schema.unwrap === 'function' && !schema.element ? schema.unwrap() : schema;
-      return inner.shape
-        ? Object.entries(inner.shape).flatMap(([k, s]) => fields(s, at ? `${at}.${k}` : k))
-        : [at];
-    };
-    const schema = fields(AAESchema).sort();
+    const schema = leavesOf(AAESchema).map(([f]) => f).sort();
     const leaves = paths(ENVELOPE()).filter((p) => !p.some((k) => typeof k === 'number')).map((p) => p.join('.'));
     expect(schema).toContain('constraints.duration.allowedHours.start');
     expect(schema.filter((f) => !leaves.includes(f))).toEqual([]);
