@@ -17,8 +17,9 @@ value JSON can carry, in every field it reads.
 
 The test `src/invariants/malformed-never-permits.test.ts` starts from an envelope
 with every field and a context that it permits. It removes each field, list
-entry and object once and puts each of thirteen values in its place. If `validate()` refuses the
-result, `evaluate()` has to deny.
+entry and object once and puts each of thirteen values in its place. If
+`validate()` refuses the result for a field that is not exempt, `evaluate()` has
+to deny.
 
 ## Exempt fields
 

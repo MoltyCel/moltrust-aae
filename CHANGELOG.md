@@ -10,12 +10,24 @@
   mandate's hours could be permitted, and actions inside them denied.
 - `evaluate()` denies with `invalid_amount` when `ctx.amount` is not a finite
   number of at least 0, and with `invalid_counterparty_score` when the score or
-  its minimum is not a number. `NaN`, text and negative amounts came back as
-  `permitted`. An amount written as a string, such as `"50"`, is denied too.
-- With an amount, thresholds that are missing or not numbers deny with
-  `invalid_limits`, and `allowedHours` without a numeric `start` and `end` denies
-  with `outside_allowed_hours`. Both permitted before. Envelopes that pass
+  its minimum is not a number from 0 to 100. `NaN`, text and negative amounts
+  came back as `permitted`. An amount written as a string, such as `"50"`, is denied too.
+- With an amount, thresholds that are missing or not numbers and a
+  `limits.currency` that is missing or unknown deny with `invalid_limits`, and
+  `allowedHours` without a numeric `start` and `end` denies with
+  `outside_allowed_hours`. Both permitted before. Envelopes that pass
   `validate()` are not affected.
+- `evaluate()` denies a malformed envelope with `invalid_envelope` and an `action`
+  that is empty or not a text with `invalid_action`. It took `null`, `false`, `0` and
+  `""` for an absent field, so `allowedHours: null` opened the window and
+  `deniedActions: null` dropped the denials. Other values made it throw.
+  Optional fields that are left out stay optional.
+- An empty `resource` or `jurisdiction` is compared with the envelope. It counted
+  as absent and skipped the check.
+- `isActive()` and `isExpired()` read `issuedAt` and `expiresAt` only as ISO 8601
+  with `Z` or an offset. Anything else counts as not active and expired. `null`
+  and `0` counted as 1970, a date without an offset was read in the timezone of
+  the host.
 - `evaluate()` denies an amount with `currency_mismatch` when `ctx.currency` is
   not `limits.currency`. It ignored the field, so 90 EUR passed a limit of 100
   USDC. Without `ctx.currency` the amount counts in `limits.currency`, as
@@ -36,8 +48,9 @@
 
 ### Added
 
-- Invariants `time-window-in-mandate-timezone.md`, `pattern-cost.md` and
-  `numbers-decide-or-deny.md` in `docs/invariants` with their tests.
+- Invariants `time-window-in-mandate-timezone.md`, `pattern-cost.md`,
+  `numbers-decide-or-deny.md` and `malformed-never-permits.md` in
+  `docs/invariants` with their tests.
 - CI runs on Node 18, 20 and 22.
 
 ## 1.1.2

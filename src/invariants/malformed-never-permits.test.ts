@@ -52,7 +52,9 @@ function put(at: Path, value: unknown) {
 
 const doc = fs.readFileSync(path.resolve(__dirname, '../../docs/invariants/malformed-never-permits.md'), 'utf8');
 const EXEMPT = [...doc.matchAll(/^\| ((?:mandate|constraints|validity)\.[\w.]+) \| (.+) \|$/gm)].map((m) => m[1]);
-const isExempt = (at: Path) => EXEMPT.some((e) => `${at.join('.')}.`.startsWith(`${e}.`));
+const isExempt = (at: PropertyKey[]) => EXEMPT.some((e) => `${at.join('.')}.`.startsWith(`${e}.`));
+// An empty `duration` is refused for its missing `ttl` alone, which is exempt.
+const refused = (aae: unknown) => (AAESchema.safeParse(aae).error?.issues ?? []).some((i) => !isExempt(i.path));
 
 describe('the starting point', () => {
   test('is valid and permitted', () => {
@@ -84,7 +86,7 @@ describe('rule 1 and 3: the envelope', () => {
       for (const currency of ['USDC', undefined]) {
         const r = ask(aae, { ...CONTEXT, currency });
         // A threshold of 0 or 1 is a number: it asks for a step-up and is not "permitted".
-        if (r.reason === 'permitted' && !validate(aae).valid && !isExempt(at)) wrong.push(show(value));
+        if (r.reason === 'permitted' && refused(aae) && !isExempt(at)) wrong.push(show(value));
       }
       expect(typeof ask(aae, { action: 'shop/buy' }).allowed).toBe('boolean');
     }

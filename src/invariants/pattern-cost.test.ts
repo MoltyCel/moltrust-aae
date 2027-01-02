@@ -4,10 +4,11 @@ import * as path from 'path';
 import { evaluate, defaultAAE } from '../index';
 
 const SRC = path.resolve(__dirname, '..');
-const ask = (pattern: string, action: string) => {
+// Asked through `resource`, because an empty action is refused before any pattern.
+const ask = (pattern: string, resource: string) => {
   const aae = defaultAAE('did:moltrust:issuer', 'did:moltrust:holder', 'https://example.invalid/rev');
-  aae.mandate.allowedActions = [pattern];
-  return evaluate(aae, { action }).allowed;
+  aae.mandate.resources = [pattern];
+  return evaluate(aae, { action: 'read', resource }).allowed;
 };
 
 describe('rule 1: no source file builds a regular expression from a value', () => {
