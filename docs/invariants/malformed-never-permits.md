@@ -5,7 +5,7 @@ value JSON can carry, in every field it reads.
 
 1. **Envelope.** A field that is there with a value `validate()` refuses denies with
    `invalid_envelope`, whatever the context asks: a wrong type, a number out of
-   range, a day 8, thresholds out of order. That holds for `null`, `false`, `0` and
+   range, a day 8. That holds for `null`, `false`, `0` and
    `""` as well: a field is absent only when it is `undefined`. A validity period
    that names no instant denies with `credential_expired_or_not_yet_valid`.
    A field that is left out denies only when the context asks for it, so an
@@ -32,12 +32,18 @@ is not exempt, `evaluate()` has to deny. A step-up or an approval is no denial.
 | mandate.delegation | The caller checks a delegation when it is made, not per action. |
 | constraints.duration.ttl | The issuer derives `validity.expiresAt` from it. |
 | constraints.duration.maxSessionDuration | `evaluate()` sees no session start. |
+| constraints.limits.stepUpThreshold | No decision of its own since 1.1.1. |
 | constraints.limits.maxTransactionsPerHour | `evaluate()` keeps no count. |
 | validity.issuer | Checked with the signature, outside this package. |
 | validity.holderBinding | Checked with the signature, outside this package. |
 | validity.revocationEndpoint | `evaluate()` asks no endpoint. |
 | validity.signingAlgorithm | Checked with the signature, outside this package. |
 | validity.onChainAnchor | Checked outside this package. |
+
+`validate()` also refuses thresholds that are not in ascending order. `evaluate()`
+answers for them: every threshold holds on its own, so the stricter one decides.
+Envelopes in use have them, because an issuer that lowers `approvalThreshold` alone
+leaves `stepUpThreshold` above it.
 
 ## Origin
 
@@ -47,6 +53,5 @@ denials. An `action` of `[]` matched `*`, one of `null` threw, and `issuedAt: 0`
 counted as 1970. 1.1.1, the version on npm then, permitted all of these.
 
 Fourth publish review, the same day. The fix checked types in a list of its own next
-to the schema, so a day 8, an hour -1, a score of 50.5 and thresholds out of order
-still passed. The test had no such values and took a step-up for a denial. Since
+to the schema, so a day 8, an hour -1 and a score of 50.5 still passed. The test had no such values and took a step-up for a denial. Since
 then both functions check with the same fields.

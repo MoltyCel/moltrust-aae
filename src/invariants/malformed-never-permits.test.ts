@@ -58,9 +58,11 @@ function put(at: Path, value: unknown) {
 const doc = fs.readFileSync(path.resolve(__dirname, '../../docs/invariants/malformed-never-permits.md'), 'utf8');
 const EXEMPT = [...doc.matchAll(/^\| ((?:mandate|constraints|validity)\.[\w.]+) \| (.+) \|$/gm)].map((m) => m[1]);
 const isExempt = (at: PropertyKey[]) => EXEMPT.some((e) => `${at.join('.')}.`.startsWith(`${e}.`));
-// An empty `duration` is refused for its missing `ttl` alone, which is exempt. So is an
-// absent `stepUpThreshold`, which only orders the other two.
-const refused = (aae: unknown) => (AAESchema.safeParse(aae).error?.issues ?? []).some((i) => !isExempt(i.path));
+// The order of the thresholds is the one refinement on `limits`, and exempt.
+const isOrder = (i: { code: string; path: PropertyKey[] }) => i.code === 'custom' && i.path.join('.') === 'constraints.limits';
+// An empty `duration` is refused for its missing `ttl` alone, which is exempt.
+const refused = (aae: unknown) =>
+  (AAESchema.safeParse(aae).error?.issues ?? []).some((i) => !isExempt(i.path) && !isOrder(i));
 
 describe('the starting point', () => {
   test('is valid and permitted', () => {
@@ -78,7 +80,7 @@ describe('the starting point', () => {
     const leaves = paths(ENVELOPE()).filter((p) => !p.some((k) => typeof k === 'number')).map((p) => p.join('.'));
     expect(schema).toContain('constraints.duration.allowedHours.start');
     expect(schema.filter((f) => !leaves.includes(f))).toEqual([]);
-    expect(EXEMPT).toHaveLength(10);
+    expect(EXEMPT).toHaveLength(11);
     expect(EXEMPT.filter((e) => !leaves.includes(e))).toEqual([]);
   });
 });
@@ -96,8 +98,7 @@ describe('rule 1 and 3: the envelope', () => {
       contexts.forEach((ctx, i) => {
         const r = ask(aae, ctx);
         expect(typeof r.allowed).toBe('boolean');
-        const needed = i < 3 && at.join('.') !== 'constraints.limits.stepUpThreshold';
-        if (r.allowed && must && (value !== undefined || needed)) wrong.push(`${show(value)} in context ${i}: ${r.reason}`);
+        if (r.allowed && must && (value !== undefined || i < 3)) wrong.push(`${show(value)} in context ${i}: ${r.reason}`);
       });
     }
     expect(wrong).toEqual([]);
@@ -161,6 +162,15 @@ describe('what stays as it was', () => {
     expect(same((a) => { delete a.constraints.limits; }, { ...CONTEXT, amount: undefined })).toEqual(PERMITTED);
     expect(same((a) => { delete a.constraints.limits; }).reason).toBe('invalid_limits');
   });
+  test.each([[100, 1000, 500], [100, 50, 1000], [500, 500, 100]])(
+    'thresholds %p, %p, %p out of order: each one holds', (autonomousThreshold, stepUpThreshold, approvalThreshold) => {
+      const limits = { autonomousThreshold, stepUpThreshold, approvalThreshold, currency: 'USDC' };
+      const ask = (amount: number) => same((a) => { a.constraints = { duration: {}, limits }; }, { ...CONTEXT, amount });
+      const lower = Math.min(autonomousThreshold, approvalThreshold);
+      expect(ask(lower)).toEqual(PERMITTED);
+      expect(ask(lower + 1).reason).not.toBe('permitted');
+      expect(ask(approvalThreshold + 1)).toMatchObject({ requiresHumanApproval: true });
+    });
   test('an empty list of jurisdictions or tools is no limit', () => {
     expect(same((a) => { a.constraints.scope.jurisdictions = []; a.constraints.obligations.toolAllowlist = []; })).toEqual(PERMITTED);
   });
