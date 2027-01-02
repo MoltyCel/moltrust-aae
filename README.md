@@ -31,4 +31,4 @@ Read all three fields of the result: an amount above a threshold comes back with
 
 `evaluate()` checks a limit against what the context names. Leave out `resource`, `jurisdiction`, `counterpartyScore` or `amount`, and the limit for it is not checked, so pass every value you know. An amount without `currency` counts in the currency of the envelope. `evaluate()` keeps no state and does not enforce `maxTransactionsPerHour`, `maxSessionDuration`, `purpose` or `delegation`.
 
-A value of the wrong type in a field that `evaluate()` reads is denied. For envelopes from others, check the signature, run `validate()` and limit their size first.
+A value that `validate()` refuses in a field that `evaluate()` reads is denied. For envelopes from others, check the signature, run `validate()` and limit their size first.

@@ -1,6 +1,5 @@
 import type { AAE, EvaluationContext, EvaluationResult } from './types';
-import { isCurrency } from './schema';
-import { hasShape } from './shape';
+import { DecisionSchema } from './schema';
 import { isTimezone, localTime, parseInstant } from './timezone';
 import { isActive } from './validate';
 
@@ -31,20 +30,16 @@ function matchesAnyPattern(patterns: string[], value: unknown): boolean {
   return typeof value === 'string' && patterns.some(p => matchesPattern(p, value));
 }
 
-// Every comparison with NaN or undefined is false, so a value is checked before it is
+// Every comparison with NaN or undefined is false, so a context value is checked before it is
 // compared (docs/invariants/numbers-decide-or-deny.md).
 function isNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-function isScore(value: unknown): value is number {
-  return isNumber(value) && value >= 0 && value <= 100;
-}
-
 // Answers for any value JSON can carry and does not throw. A field is absent only when it
 // is undefined, so no check may ask `if (field)` (docs/invariants/malformed-never-permits.md).
 export function evaluate(aae: AAE, ctx: EvaluationContext): EvaluationResult {
-  if (!hasShape(aae)) {
+  if (!DecisionSchema.safeParse(aae).success) {
     return { allowed: false, reason: 'invalid_envelope' };
   }
   if (typeof ctx?.action !== 'string' || ctx.action === '') {
@@ -84,7 +79,7 @@ export function evaluate(aae: AAE, ctx: EvaluationContext): EvaluationResult {
   // 6. Check counterparty score
   if (ctx.counterpartyScore !== undefined &&
       aae.constraints.scope?.counterpartyMinScore !== undefined) {
-    if (!isScore(ctx.counterpartyScore) || !isScore(aae.constraints.scope.counterpartyMinScore)) {
+    if (!isNumber(ctx.counterpartyScore) || ctx.counterpartyScore < 0 || ctx.counterpartyScore > 100) {
       return { allowed: false, reason: 'invalid_counterparty_score' };
     }
     if (ctx.counterpartyScore < aae.constraints.scope.counterpartyMinScore) {
@@ -109,7 +104,7 @@ export function evaluate(aae: AAE, ctx: EvaluationContext): EvaluationResult {
     }
     if (duration.allowedHours) {
       const { start, end } = duration.allowedHours;
-      if (!isNumber(start) || !isNumber(end) || hour < start || hour >= end) {
+      if (hour < start || hour >= end) {
         return { allowed: false, reason: 'outside_allowed_hours' };
       }
     }
@@ -133,9 +128,8 @@ export function evaluate(aae: AAE, ctx: EvaluationContext): EvaluationResult {
     if (!isNumber(ctx.amount) || ctx.amount < 0) {
       return { allowed: false, reason: 'invalid_amount' };
     }
-    if (!limits || !isCurrency(limits.currency) ||
-        !isNumber(limits.autonomousThreshold) || !isNumber(limits.approvalThreshold) ||
-        (obligations?.requireHumanApprovalAbove !== undefined && !isNumber(obligations.requireHumanApprovalAbove))) {
+    if (limits?.currency === undefined || limits.autonomousThreshold === undefined ||
+        limits.approvalThreshold === undefined) {
       return { allowed: false, reason: 'invalid_limits' };
     }
     // Without a currency the amount counts as one in limits.currency.
