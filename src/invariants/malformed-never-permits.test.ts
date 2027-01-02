@@ -4,7 +4,12 @@ import * as path from 'path';
 import { AAESchema, evaluate, isActive, isExpired, validate } from '../index';
 import type { AAE, EvaluationContext } from '../types';
 
-const VALUES: unknown[] = [null, false, true, 0, 1, '', 'abc', '50', [], [null], ['abc'], {}, { start: null }];
+const VALUES: unknown[] = [
+  null, false, true, 0, 1, '', 'abc', '50', [], [null], ['abc'], {}, { start: null },
+  // The right type and outside the schema.
+  -1, 0.5, 14.5, 8, 25, 101, 1e9, 'CHE', [1, 8], [1, 1.5], [1, '1'], ['CH', 'CHE'], ['shop/*', null], ['item/*', 1],
+  { start: -1, end: 16 }, { start: 14, end: 25 }, { start: 14.5, end: 16 }, { start: 14 }, { currency: 'USDC' },
+];
 const show = (v: unknown) => (v === undefined ? 'removed' : JSON.stringify(v));
 
 // Every field of the schema, set so that CONTEXT is permitted.
@@ -53,7 +58,8 @@ function put(at: Path, value: unknown) {
 const doc = fs.readFileSync(path.resolve(__dirname, '../../docs/invariants/malformed-never-permits.md'), 'utf8');
 const EXEMPT = [...doc.matchAll(/^\| ((?:mandate|constraints|validity)\.[\w.]+) \| (.+) \|$/gm)].map((m) => m[1]);
 const isExempt = (at: PropertyKey[]) => EXEMPT.some((e) => `${at.join('.')}.`.startsWith(`${e}.`));
-// An empty `duration` is refused for its missing `ttl` alone, which is exempt.
+// An empty `duration` is refused for its missing `ttl` alone, which is exempt. So is an
+// absent `stepUpThreshold`, which only orders the other two.
 const refused = (aae: unknown) => (AAESchema.safeParse(aae).error?.issues ?? []).some((i) => !isExempt(i.path));
 
 describe('the starting point', () => {
@@ -72,7 +78,7 @@ describe('the starting point', () => {
     const leaves = paths(ENVELOPE()).filter((p) => !p.some((k) => typeof k === 'number')).map((p) => p.join('.'));
     expect(schema).toContain('constraints.duration.allowedHours.start');
     expect(schema.filter((f) => !leaves.includes(f))).toEqual([]);
-    expect(EXEMPT).toHaveLength(11);
+    expect(EXEMPT).toHaveLength(10);
     expect(EXEMPT.filter((e) => !leaves.includes(e))).toEqual([]);
   });
 });
@@ -83,12 +89,16 @@ describe('rule 1 and 3: the envelope', () => {
     const wrong: string[] = [];
     for (const value of [undefined, ...VALUES]) {
       const aae = put(at, value);
-      for (const currency of ['USDC', undefined]) {
-        const r = ask(aae, { ...CONTEXT, currency });
-        // A threshold of 0 or 1 is a number: it asks for a step-up and is not "permitted".
-        if (r.reason === 'permitted' && refused(aae) && !isExempt(at)) wrong.push(show(value));
-      }
-      expect(typeof ask(aae, { action: 'shop/buy' }).allowed).toBe('boolean');
+      const must = refused(aae) && !isExempt(at);
+      // A value outside the schema denies whatever is asked, step-up and approval included.
+      // A field that is left out denies once the context asks for it.
+      const contexts = [CONTEXT, { ...CONTEXT, currency: undefined }, { ...CONTEXT, amount: 950 }, { action: 'shop/buy' }];
+      contexts.forEach((ctx, i) => {
+        const r = ask(aae, ctx);
+        expect(typeof r.allowed).toBe('boolean');
+        const needed = i < 3 && at.join('.') !== 'constraints.limits.stepUpThreshold';
+        if (r.allowed && must && (value !== undefined || needed)) wrong.push(`${show(value)} in context ${i}: ${r.reason}`);
+      });
     }
     expect(wrong).toEqual([]);
   });
@@ -98,8 +108,9 @@ describe('rule 1 and 3: the envelope', () => {
 
 describe('rule 2 and 3: the context', () => {
   test.each(Object.keys(CONTEXT))('%s', (field) => {
-    const permitted = VALUES.filter((v) => ask(ENVELOPE(), { ...CONTEXT, [field]: v }).allowed);
-    expect(permitted).toEqual(field === 'amount' ? [0, 1] : []);
+    const allowed = VALUES.filter((v) => ask(ENVELOPE(), { ...CONTEXT, [field]: v }).allowed);
+    const numbers: Record<string, unknown[]> = { amount: [0, 1, 0.5, 14.5, 8, 25, 101, 1e9] };
+    expect(allowed).toEqual(numbers[field] ?? []);
   });
   test.each([undefined, null, '', 0, [], {}].map((v) => [show(v), v]))('action %s against *', (_name, action) => {
     const aae = ENVELOPE();
@@ -120,7 +131,18 @@ describe('the validity period', () => {
       expect(isActive(put(['validity', 'expiresAt'], v))).toBe(false);
       expect(isExpired(put(['validity', 'expiresAt'], v))).toBe(true);
     });
-  test('with an offset', () => expect(isActive(put(['validity', 'issuedAt'], '2026-01-01T00:00:00.123456+00:00'))).toBe(true));
+  test.each(['2026-01-01T00:00:00.123456+00:00', '2026-01-01T02:00:00+02:00', '2026-01-01T00:00Z'])(
+    '%s is read by isActive() and accepted by validate()', (v) => {
+      const aae = put(['validity', 'issuedAt'], v);
+      expect([isActive(aae), validate(aae).valid]).toEqual([true, true]);
+    });
+  test('the order is that of the instants', () => {
+    const aae = ENVELOPE();
+    Object.assign(aae.validity, { issuedAt: '2027-01-01T01:00:00+02:00', expiresAt: '2027-01-01T00:00:00Z' });
+    expect(validate(aae).valid).toBe(true);
+    Object.assign(aae.validity, { issuedAt: '2027-01-01T01:00:00-02:00', expiresAt: '2027-01-01T02:00:00Z' });
+    expect(validate(aae).valid).toBe(false);
+  });
 });
 
 describe('what stays as it was', () => {
@@ -142,8 +164,13 @@ describe('what stays as it was', () => {
   test('an empty list of jurisdictions or tools is no limit', () => {
     expect(same((a) => { a.constraints.scope.jurisdictions = []; a.constraints.obligations.toolAllowlist = []; })).toEqual(PERMITTED);
   });
-  test('a window that ends at 24 is read', () => {
-    expect(same((a) => { a.constraints.duration.allowedHours = { start: 14, end: 24 }; })).toEqual(PERMITTED);
+  test('a window that ends at 24 includes the last hour, for validate() too', () => {
+    const late = (a: any) => { a.constraints.duration.allowedHours = { start: 14, end: 24 }; };
+    const aae = ENVELOPE();
+    late(aae);
+    expect(validate(aae)).toEqual({ valid: true, errors: [] });
+    expect(same(late, { ...CONTEXT, timestamp: '2027-01-04T23:59:59Z' })).toEqual(PERMITTED);
+    expect(same(late, { ...CONTEXT, timestamp: '2027-01-04T13:59:59Z' }).reason).toBe('outside_allowed_hours');
   });
   test('a context value the envelope does not limit is not read', () => {
     expect(same((a) => { delete a.mandate.resources; delete a.constraints.scope; },

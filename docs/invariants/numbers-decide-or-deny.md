@@ -6,12 +6,11 @@ Since 2027-01-01. JavaScript answers `false` to every comparison with `NaN` or
 1. **Context.** An `amount` that is not a finite number of at least 0 denies with
    `invalid_amount`. A `counterpartyScore` that is not a number from 0 to 100 denies with
    `invalid_counterparty_score` when the envelope has a minimum.
-2. **Envelope.** `evaluate()` does not call `validate()`, so it checks the numbers
-   it compares with. With an `amount`, `autonomousThreshold`, `approvalThreshold`
-   and, if present, `requireHumanApprovalAbove` have to be finite numbers, or the
-   answer is `invalid_limits`. A `counterpartyMinScore` that is not one denies with
-   `invalid_counterparty_score`, an `allowedHours` without a numeric `start` and
-   `end` with `outside_allowed_hours`.
+2. **Envelope.** A limit, a minimum score or an hour that is not a number in the
+   range of the schema denies with `invalid_envelope`
+   (`malformed-never-permits.md`). With an `amount`, `autonomousThreshold`,
+   `approvalThreshold` and `currency` have to be there, or the answer is
+   `invalid_limits`.
 3. **Fields.** Every numeric field of `interface EvaluationContext` in
    `src/types.ts` has a case in the test.
 

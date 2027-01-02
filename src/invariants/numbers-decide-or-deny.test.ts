@@ -38,21 +38,22 @@ describe('rule 1: a context value that is not a number denies', () => {
 
 describe('rule 2: an envelope value that is not a number denies', () => {
   const values = [undefined, ...NOT_NUMBERS].map((v) => [v]);
+  const reason = (v: unknown) => denies(v === undefined ? 'invalid_limits' : 'invalid_envelope');
   const at = '2027-01-04T20:30:00Z';
   test.each(values)('approvalThreshold %p', (v) =>
-    expect(ask((c) => { c.limits.approvalThreshold = v; }, { amount: 50 })).toEqual(denies('invalid_limits')));
+    expect(ask((c) => { c.limits.approvalThreshold = v; }, { amount: 50 })).toEqual(reason(v)));
   test.each(values)('autonomousThreshold %p', (v) =>
-    expect(ask((c) => { c.limits.autonomousThreshold = v; }, { amount: 50 })).toEqual(denies('invalid_limits')));
+    expect(ask((c) => { c.limits.autonomousThreshold = v; }, { amount: 50 })).toEqual(reason(v)));
   test.each(NOT_NUMBERS.map((v) => [v]))('requireHumanApprovalAbove %p', (v) =>
-    expect(ask((c) => { c.obligations = { requireHumanApprovalAbove: v }; }, { amount: 50 })).toEqual(denies('invalid_limits')));
+    expect(ask((c) => { c.obligations = { requireHumanApprovalAbove: v }; }, { amount: 50 })).toEqual(denies('invalid_envelope')));
   test.each(NOT_NUMBERS.map((v) => [v]))('counterpartyMinScore %p', (v) =>
-    expect(ask((c) => { c.scope = { counterpartyMinScore: v }; }, { counterpartyScore: 10 })).toEqual(denies('invalid_counterparty_score')));
+    expect(ask((c) => { c.scope = { counterpartyMinScore: v }; }, { counterpartyScore: 10 })).toEqual(denies('invalid_envelope')));
   test.each(values)('allowedHours.end %p', (v) =>
     expect(ask((c) => Object.assign(c.duration, { timezone: 'UTC', allowedHours: { start: 14, end: v } }), { timestamp: at }))
-      .toEqual(denies('outside_allowed_hours')));
+      .toEqual(denies('invalid_envelope')));
   test.each(values)('allowedHours.start %p', (v) =>
     expect(ask((c) => Object.assign(c.duration, { timezone: 'UTC', allowedHours: { start: v, end: 23 } }), { timestamp: at }))
-      .toEqual(denies('outside_allowed_hours')));
+      .toEqual(denies('invalid_envelope')));
 });
 
 describe('numbers still decide', () => {

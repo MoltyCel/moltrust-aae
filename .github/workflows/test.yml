@@ -25,3 +25,5 @@ jobs:
       - run: npm ci --legacy-peer-deps --ignore-scripts
       - run: npm run build
       - run: npm test -- --ci
+      # The verdict must not depend on the timezone of the host.
+      - run: TZ=Pacific/Honolulu npm test -- --ci
